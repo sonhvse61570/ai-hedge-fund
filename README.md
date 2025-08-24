@@ -158,6 +158,47 @@ poetry run python src/main.py --ticker AAPL,MSFT,NVDA --ollama
 run.bat --ticker AAPL,MSFT,NVDA --ollama main
 ```
 
+#### Using LM Studio for Local Models
+
+You can also specify a `--lm-studio` flag to run the AI hedge fund using local LLMs via LM Studio.
+
+**Prerequisites for LM Studio:**
+1. Install [LM Studio](https://lmstudio.ai/) on your local machine
+2. Download and load a model in LM Studio
+3. Start the local server in LM Studio (usually runs on `http://localhost:1234`)
+4. Ensure the LM Studio server is running before executing the hedge fund
+
+```bash
+# With Poetry:
+poetry run python src/main.py --ticker AAPL,MSFT,NVDA --lm-studio
+
+# With Docker (from docker/ directory):
+# On Linux/Mac:
+./run.sh --ticker AAPL,MSFT,NVDA --lm-studio main
+
+# On Windows:
+run.bat --ticker AAPL,MSFT,NVDA --lm-studio main
+```
+
+**LM Studio Configuration:**
+You can customize the LM Studio connection by setting these environment variables in your `.env` file:
+```bash
+# LM Studio host (default: localhost)
+LM_STUDIO_HOST=localhost
+# LM Studio port (default: 1234)
+LM_STUDIO_PORT=1234
+# LM Studio base URL (optional, will be constructed from host and port if not provided)
+LM_STUDIO_BASE_URL=http://localhost:1234/v1
+```
+
+# With Docker (from docker/ directory):
+# On Linux/Mac:
+./run.sh --ticker AAPL,MSFT,NVDA --ollama main
+
+# On Windows:
+run.bat --ticker AAPL,MSFT,NVDA --ollama main
+```
+
 You can also specify a `--show-reasoning` flag to print the reasoning of each agent to the console.
 
 ```bash
@@ -225,6 +266,27 @@ You can also specify a `--ollama` flag to run the backtester using local LLMs.
 ```bash
 # With Poetry:
 poetry run python src/backtester.py --ticker AAPL,MSFT,NVDA --ollama
+
+# With Docker (from docker/ directory):
+# On Linux/Mac:
+./run.sh --ticker AAPL,MSFT,NVDA --ollama backtest
+
+# On Windows:
+run.bat --ticker AAPL,MSFT,NVDA --ollama backtest
+```
+
+You can also specify a `--lm-studio` flag to run the backtester using local LLMs via LM Studio.
+```bash
+# With Poetry:
+poetry run python src/backtester.py --ticker AAPL,MSFT,NVDA --lm-studio
+
+# With Docker (from docker/ directory):
+# On Linux/Mac:
+./run.sh --ticker AAPL,MSFT,NVDA --lm-studio backtest
+
+# On Windows:
+run.bat --ticker AAPL,MSFT,NVDA --lm-studio backtest
+```
 
 # With Docker (from docker/ directory):
 # On Linux/Mac:

@@ -60,21 +60,42 @@ def call_llm(
         try:
             # Call the LLM
             result = llm.invoke(prompt)
+            
+            if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                print(f"[DEBUG] LLM call successful for {agent_name}, has_json_mode: {model_info.has_json_mode() if model_info else 'unknown'}")
 
             # For non-JSON support models, we need to extract and parse the JSON manually
             if model_info and not model_info.has_json_mode():
+                if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                    print(f"[DEBUG] Using manual JSON extraction for {model_name} ({model_provider})")
                 parsed_result = extract_json_from_response(result.content)
                 if parsed_result:
+                    if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                        print(f"[DEBUG] Successfully parsed JSON for {agent_name}")
+                        # Add debug info for portfolio manager decisions
+                        if agent_name == "portfolio_manager" and "decisions" in parsed_result:
+                            for ticker, decision in parsed_result["decisions"].items():
+                                print(f"[DEBUG] {ticker} decision: action={decision.get('action')}, confidence={decision.get('confidence')}, quantity={decision.get('quantity')}")
                     return pydantic_model(**parsed_result)
+                else:
+                    if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                        print(f"[DEBUG] Failed to parse JSON for {agent_name}, using default")
+                    raise ValueError("Failed to extract valid JSON from LLM response")
             else:
+                if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                    print(f"[DEBUG] Using structured output for {agent_name}")
                 return result
 
         except Exception as e:
+            if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                print(f"[DEBUG] LLM call failed for {agent_name}, attempt {attempt + 1}/{max_retries}: {e}")
             if agent_name:
                 progress.update_status(agent_name, None, f"Error - retry {attempt + 1}/{max_retries}")
 
             if attempt == max_retries - 1:
                 print(f"Error in LLM call after {max_retries} attempts: {e}")
+                if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                    print(f"[DEBUG] Using default factory for {agent_name}")
                 # Use default_factory if provided, otherwise create a basic default
                 if default_factory:
                     return default_factory()
@@ -107,17 +128,56 @@ def create_default_response(model_class: type[BaseModel]) -> BaseModel:
 
 
 def extract_json_from_response(content: str) -> dict | None:
-    """Extracts JSON from markdown-formatted response."""
+    """Extracts JSON from markdown-formatted response or plain JSON."""
+    # Optional debug output (set DEBUG_LLM_RESPONSES=true to enable)
+    if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+        print(f"\n[DEBUG] Raw LLM Response:\n{content}\n[END DEBUG]\n")
+    
     try:
+        # Method 1: Try extracting from markdown code blocks
         json_start = content.find("```json")
         if json_start != -1:
             json_text = content[json_start + 7 :]  # Skip past ```json
             json_end = json_text.find("```")
             if json_end != -1:
                 json_text = json_text[:json_end].strip()
+                if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                    print(f"[DEBUG] Extracted JSON from markdown: {json_text[:200]}...")
                 return json.loads(json_text)
+        
+        # Method 2: Try to find JSON starting with { and ending with }
+        start_brace = content.find('{')
+        if start_brace != -1:
+            # Find the matching closing brace
+            brace_count = 0
+            end_brace = -1
+            for i in range(start_brace, len(content)):
+                if content[i] == '{':
+                    brace_count += 1
+                elif content[i] == '}':
+                    brace_count -= 1
+                    if brace_count == 0:
+                        end_brace = i
+                        break
+            
+            if end_brace != -1:
+                json_text = content[start_brace:end_brace + 1].strip()
+                if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                    print(f"[DEBUG] Extracted JSON from braces: {json_text[:200]}...")
+                return json.loads(json_text)
+        
+        # Method 3: Try parsing the entire content as JSON
+        stripped_content = content.strip()
+        if stripped_content.startswith('{') and stripped_content.endswith('}'):
+            if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+                print(f"[DEBUG] Trying to parse entire content as JSON: {stripped_content[:200]}...")
+            return json.loads(stripped_content)
+            
     except Exception as e:
         print(f"Error extracting JSON from response: {e}")
+    
+    if os.getenv("DEBUG_LLM_RESPONSES", "false").lower() == "true":
+        print(f"[DEBUG] Failed to extract valid JSON from response")
     return None
 
 

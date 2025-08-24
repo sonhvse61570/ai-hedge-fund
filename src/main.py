@@ -11,7 +11,7 @@ from src.graph.state import AgentState
 from src.utils.display import print_trading_output
 from src.utils.analysts import ANALYST_ORDER, get_analyst_nodes
 from src.utils.progress import progress
-from src.llm.models import LLM_ORDER, OLLAMA_LLM_ORDER, get_model_info, ModelProvider
+from src.llm.models import LLM_ORDER, OLLAMA_LLM_ORDER, LM_STUDIO_LLM_ORDER, get_model_info, ModelProvider
 from src.utils.ollama import ensure_ollama_and_model
 
 import argparse
@@ -146,8 +146,15 @@ if __name__ == "__main__":
     parser.add_argument("--show-reasoning", action="store_true", help="Show reasoning from each agent")
     parser.add_argument("--show-agent-graph", action="store_true", help="Show the agent graph")
     parser.add_argument("--ollama", action="store_true", help="Use Ollama for local LLM inference")
+    parser.add_argument("--lm-studio", action="store_true", help="Use LM Studio for local LLM inference")
 
     args = parser.parse_args()
+
+    # Validate that only one local LLM option is used
+    if args.ollama and args.lm_studio:
+        print(f"{Fore.RED}Error: Cannot use both --ollama and --lm-studio flags at the same time.{Style.RESET_ALL}")
+        print(f"{Fore.YELLOW}Please choose either --ollama or --lm-studio for local LLM inference.{Style.RESET_ALL}")
+        sys.exit(1)
 
     # Parse tickers from comma-separated string
     tickers = [ticker.strip() for ticker in args.tickers.split(",")]
@@ -176,7 +183,7 @@ if __name__ == "__main__":
         selected_analysts = choices
         print(f"\nSelected analysts: {', '.join(Fore.GREEN + choice.title().replace('_', ' ') + Style.RESET_ALL for choice in choices)}\n")
 
-    # Select LLM model based on whether Ollama is being used
+    # Select LLM model based on which local option is being used
     model_name = ""
     model_provider = ""
 
@@ -214,6 +221,35 @@ if __name__ == "__main__":
 
         model_provider = ModelProvider.OLLAMA.value
         print(f"\nSelected {Fore.CYAN}Ollama{Style.RESET_ALL} model: {Fore.GREEN + Style.BRIGHT}{model_name}{Style.RESET_ALL}\n")
+    elif args.lm_studio:
+        print(f"{Fore.CYAN}Using LM Studio for local LLM inference.{Style.RESET_ALL}")
+
+        # Select from LM Studio-specific models
+        model_name: str = questionary.select(
+            "Select your LM Studio model:",
+            choices=[questionary.Choice(display, value=value) for display, value, _ in LM_STUDIO_LLM_ORDER],
+            style=questionary.Style(
+                [
+                    ("selected", "fg:green bold"),
+                    ("pointer", "fg:green bold"),
+                    ("highlighted", "fg:green"),
+                    ("answer", "fg:green bold"),
+                ]
+            ),
+        ).ask()
+
+        if not model_name:
+            print("\n\nInterrupt received. Exiting...")
+            sys.exit(0)
+
+        if model_name == "custom-model":
+            model_name = questionary.text("Enter the custom model name (must match the model name in LM Studio):").ask()
+            if not model_name:
+                print("\n\nInterrupt received. Exiting...")
+                sys.exit(0)
+
+        model_provider = ModelProvider.LM_STUDIO.value
+        print(f"\nSelected {Fore.CYAN}LM Studio{Style.RESET_ALL} model: {Fore.GREEN + Style.BRIGHT}{model_name}{Style.RESET_ALL}\n")
     else:
         # Use the standard cloud-based LLM selection
         model_choice = questionary.select(

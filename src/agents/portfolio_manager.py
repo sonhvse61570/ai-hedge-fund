@@ -188,6 +188,18 @@ def generate_trading_decision(
                 * BUY: Open a new long position (quantity = shares to buy)
                 * SHORT: Open a new short position (quantity = shares to short)
 
+              CONFIDENCE GUIDELINES:
+              - High confidence (70-100%): Strong consensus among analysts OR single high-confidence signal (>80%)
+              - Medium confidence (40-69%): Moderate consensus OR mixed signals with slight bias
+              - Low confidence (10-39%): Weak signals OR highly conflicting analyst opinions
+              - Very low confidence (0-9%): Only use for default/error cases OR complete lack of actionable signals
+              
+              DECISION LOGIC:
+              - For HOLD decisions with mixed signals: Use 40-60% confidence based on signal strength
+              - For BUY/SELL/SHORT/COVER decisions: Match confidence to signal consensus
+              - Consider the strength and number of supporting signals
+              - Account for analyst reliability and signal quality
+
               Output strictly in JSON with the following structure:
               {{
                 "decisions": {{

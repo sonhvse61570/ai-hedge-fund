@@ -4,6 +4,7 @@ setlocal enabledelayedexpansion
 :: Default values
 set TICKER=AAPL,MSFT,NVDA
 set USE_OLLAMA=
+set USE_LM_STUDIO=
 set START_DATE=
 set END_DATE=
 set INITIAL_AMOUNT=100000.0
@@ -25,6 +26,7 @@ echo   --end-date DATE     End date in YYYY-MM-DD format
 echo   --initial-cash AMT  Initial cash position (default: 100000.0)
 echo   --margin-requirement RATIO  Margin requirement ratio (default: 0.0)
 echo   --ollama            Use Ollama for local LLM inference
+echo   --lm-studio         Use LM Studio for local LLM inference
 echo   --show-reasoning    Show reasoning from each agent
 echo.
 echo Commands:
@@ -39,6 +41,7 @@ echo.
 echo Examples:
 echo   run.bat --ticker AAPL,MSFT,NVDA main
 echo   run.bat --ticker AAPL,MSFT,NVDA --ollama main
+echo   run.bat --ticker AAPL,MSFT,NVDA --lm-studio main
 echo   run.bat --ticker AAPL,MSFT,NVDA --start-date 2024-01-01 --end-date 2024-03-01 backtest
 echo   run.bat compose     # Run with Docker Compose (includes Ollama)
 echo   run.bat ollama      # Start only the Ollama container
@@ -81,6 +84,11 @@ if "%~1"=="--margin-requirement" (
 )
 if "%~1"=="--ollama" (
     set USE_OLLAMA=--ollama
+    shift
+    goto :parse_args
+)
+if "%~1"=="--lm-studio" (
+    set USE_LM_STUDIO=--lm-studio
     shift
     goto :parse_args
 )
@@ -337,12 +345,17 @@ if not "!USE_OLLAMA!"=="" (
     exit /b 0
 )
 
-:: Standard Docker run (without Ollama)
+:: Standard Docker run (without Ollama or LM Studio)
 :: Build the command
 set CMD=docker run -it --rm -v %cd%\.env:/app/.env
 
+:: Add LM Studio support (requires host networking to connect to local LM Studio)
+if not "!USE_LM_STUDIO!"=="" (
+    set CMD=!CMD! --network=host
+)
+
 :: Add the command
-set CMD=!CMD! ai-hedge-fund python !SCRIPT_PATH! --ticker !TICKER! !START_DATE! !END_DATE! !INITIAL_PARAM! --margin-requirement !MARGIN_REQUIREMENT! !SHOW_REASONING!
+set CMD=!CMD! ai-hedge-fund python !SCRIPT_PATH! --ticker !TICKER! !START_DATE! !END_DATE! !INITIAL_PARAM! --margin-requirement !MARGIN_REQUIREMENT! !SHOW_REASONING! !USE_LM_STUDIO!
 
 :: Run the command
 echo Running: !CMD!

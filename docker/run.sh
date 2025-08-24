@@ -13,6 +13,7 @@ show_help() {
   echo "  --initial-cash AMT  Initial cash position (default: 100000.0)"
   echo "  --margin-requirement RATIO  Margin requirement ratio (default: 0.0)"
   echo "  --ollama            Use Ollama for local LLM inference"
+  echo "  --lm-studio         Use LM Studio for local LLM inference"
   echo "  --show-reasoning    Show reasoning from each agent"
   echo ""
   echo "Commands:"
@@ -27,6 +28,7 @@ show_help() {
   echo "Examples:"
   echo "  ./run.sh --ticker AAPL,MSFT,NVDA main"
   echo "  ./run.sh --ticker AAPL,MSFT,NVDA --ollama main"
+  echo "  ./run.sh --ticker AAPL,MSFT,NVDA --lm-studio main"
   echo "  ./run.sh --ticker AAPL,MSFT,NVDA --start-date 2024-01-01 --end-date 2024-03-01 backtest"
   echo "  ./run.sh compose    # Run with Docker Compose (includes Ollama)"
   echo "  ./run.sh ollama     # Start only the Ollama container"
@@ -37,6 +39,7 @@ show_help() {
 # Default values
 TICKER="AAPL,MSFT,NVDA"
 USE_OLLAMA=""
+USE_LM_STUDIO=""
 START_DATE=""
 END_DATE=""
 INITIAL_AMOUNT="100000.0"
@@ -70,6 +73,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --ollama)
       USE_OLLAMA="--ollama"
+      shift
+      ;;
+    --lm-studio)
+      USE_LM_STUDIO="--lm-studio"
       shift
       ;;
     --show-reasoning)
@@ -306,12 +313,17 @@ if [ -n "$USE_OLLAMA" ]; then
   exit 0
 fi
 
-# Standard Docker run (without Ollama)
+# Standard Docker run (without Ollama or LM Studio)
 # Build the command
 CMD="docker run -it --rm -v $(pwd)/.env:/app/.env"
 
+# Add LM Studio support (requires host networking to connect to local LM Studio)
+if [ -n "$USE_LM_STUDIO" ]; then
+  CMD="$CMD --network=host"
+fi
+
 # Add the command
-CMD="$CMD ai-hedge-fund python $SCRIPT_PATH --ticker $TICKER $START_DATE $END_DATE $INITIAL_PARAM --margin-requirement $MARGIN_REQUIREMENT $SHOW_REASONING"
+CMD="$CMD ai-hedge-fund python $SCRIPT_PATH --ticker $TICKER $START_DATE $END_DATE $INITIAL_PARAM --margin-requirement $MARGIN_REQUIREMENT $SHOW_REASONING $USE_LM_STUDIO"
 
 # Run the command
 echo "Running: $CMD"

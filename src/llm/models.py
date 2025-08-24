@@ -21,6 +21,7 @@ class ModelProvider(str, Enum):
     DEEPSEEK = "DeepSeek"
     GOOGLE = "Google"
     GROQ = "Groq"
+    LM_STUDIO = "LM_Studio"
     META = "Meta"
     MISTRAL = "Mistral"
     OPENAI = "OpenAI"
@@ -46,7 +47,7 @@ class LLMModel(BaseModel):
 
     def has_json_mode(self) -> bool:
         """Check if the model supports JSON mode"""
-        if self.is_deepseek() or self.is_gemini():
+        if self.is_deepseek() or self.is_gemini() or self.is_lm_studio():
             return False
         # Only certain Ollama models support JSON mode
         if self.is_ollama():
@@ -67,6 +68,10 @@ class LLMModel(BaseModel):
     def is_ollama(self) -> bool:
         """Check if the model is an Ollama model"""
         return self.provider == ModelProvider.OLLAMA
+
+    def is_lm_studio(self) -> bool:
+        """Check if the model is an LM Studio model"""
+        return self.provider == ModelProvider.LM_STUDIO
 
 
 # Load models from JSON file
@@ -93,6 +98,7 @@ def load_models_from_json(json_path: str) -> List[LLMModel]:
 current_dir = Path(__file__).parent
 models_json_path = current_dir / "api_models.json"
 ollama_models_json_path = current_dir / "ollama_models.json"
+lm_studio_models_json_path = current_dir / "lm_studio_models.json"
 
 # Load available models from JSON
 AVAILABLE_MODELS = load_models_from_json(str(models_json_path))
@@ -100,16 +106,22 @@ AVAILABLE_MODELS = load_models_from_json(str(models_json_path))
 # Load Ollama models from JSON
 OLLAMA_MODELS = load_models_from_json(str(ollama_models_json_path))
 
+# Load LM Studio models from JSON
+LM_STUDIO_MODELS = load_models_from_json(str(lm_studio_models_json_path))
+
 # Create LLM_ORDER in the format expected by the UI
 LLM_ORDER = [model.to_choice_tuple() for model in AVAILABLE_MODELS]
 
 # Create Ollama LLM_ORDER separately
 OLLAMA_LLM_ORDER = [model.to_choice_tuple() for model in OLLAMA_MODELS]
 
+# Create LM Studio LLM_ORDER separately
+LM_STUDIO_LLM_ORDER = [model.to_choice_tuple() for model in LM_STUDIO_MODELS]
+
 
 def get_model_info(model_name: str, model_provider: str) -> LLMModel | None:
     """Get model information by model_name"""
-    all_models = AVAILABLE_MODELS + OLLAMA_MODELS
+    all_models = AVAILABLE_MODELS + OLLAMA_MODELS + LM_STUDIO_MODELS
     return next((model for model in all_models if model.model_name == model_name and model.provider == model_provider), None)
 
 
@@ -189,6 +201,28 @@ def get_model(model_name: str, model_provider: ModelProvider, api_keys: dict = N
                     "X-Title": site_name,
                 }
             }
+        )
+    elif model_provider == ModelProvider.LM_STUDIO:
+        # For LM Studio, we use OpenAI-compatible API with a local base URL
+        # LM Studio doesn't require an API key for local usage
+        lm_studio_host = os.getenv("LM_STUDIO_HOST", "localhost")
+        lm_studio_port = os.getenv("LM_STUDIO_PORT", "1234")
+        
+        # For Docker on macOS, try both localhost and host.docker.internal
+        import platform
+        if platform.system() == "Darwin":  # macOS
+            # Try host.docker.internal first for Docker Desktop
+            base_url = os.getenv("LM_STUDIO_BASE_URL", f"http://host.docker.internal:{lm_studio_port}/v1")
+        else:
+            base_url = os.getenv("LM_STUDIO_BASE_URL", f"http://{lm_studio_host}:{lm_studio_port}/v1")
+        
+        # Use a dummy API key since LM Studio doesn't require one for local usage
+        return ChatOpenAI(
+            model=model_name,
+            openai_api_key="lm-studio",
+            openai_api_base=base_url,
+            request_timeout=120,  # Increase timeout for local models
+            max_retries=1,        # Reduce retries to fail faster
         )
     elif model_provider == ModelProvider.GIGACHAT:
         if os.getenv("GIGACHAT_USER") or os.getenv("GIGACHAT_PASSWORD"):
